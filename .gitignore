@@ -1,0 +1,13 @@
+.DS_Store
+build/
+vendor/
+backups/
+artifacts/
+state/
+*.app/
+*.dylib
+*.a
+*.o
+*.icns
+*.pyc
+__pycache__/
