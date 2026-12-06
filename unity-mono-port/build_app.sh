@@ -66,7 +66,7 @@ if [[ ! -f "$B/icon/AppIcon.icns" ]]; then
 fi
 
 mkdir -p "${OUT:h}"
-STAGE="$(mktemp -d "${OUT:h}/.${EXEC_NAME:l}-stage.XXXXXX")"
+STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 APP="$STAGE/$APP_NAME.app"
 C="$APP/Contents"
@@ -267,7 +267,8 @@ HAS_ICON=0
 [[ -f "$C/Resources/AppIcon.icns" ]] && HAS_ICON=1
 
 APP_NAME="$APP_NAME" EXEC_NAME="$EXEC_NAME" BUNDLE_ID="$BUNDLE_ID" \
-APP_VERSION="$APP_VERSION" APP_BUILD="$APP_BUILD" COPYRIGHT_TEXT="${COPYRIGHT_TEXT:-}" \
+APP_VERSION="$APP_VERSION" APP_BUILD="$APP_BUILD" APP_CATEGORY="${APP_CATEGORY:-public.app-category.adventure-games}" \
+COPYRIGHT_TEXT="${COPYRIGHT_TEXT:-}" \
 HAS_ICON="$HAS_ICON" \
 python3 -I - "$C/Info.plist" "$C/Resources/zh-Hans.lproj/InfoPlist.strings" <<'PY'
 import os, plistlib, sys
@@ -286,7 +287,7 @@ plist_obj = {
     "CFBundleShortVersionString": os.environ.get("APP_VERSION", "1.0"),
     "CFBundleVersion": os.environ.get("APP_BUILD", "1"),
     "CFBundleSupportedPlatforms": ["MacOSX"],
-    "LSApplicationCategoryType": "public.app-category.games",
+    "LSApplicationCategoryType": os.environ.get("APP_CATEGORY", "public.app-category.adventure-games"),
     "LSMinimumSystemVersion": "13.0",
     "NSHighResolutionCapable": True,
     "NSMainNibFile": "MainMenu",
@@ -317,5 +318,6 @@ if [[ -e "$OUT" ]]; then
   echo "[build_app] moved previous bundle to Trash: $TRASH_DST"
 fi
 mv "$APP" "$OUT"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$OUT" >/dev/null 2>&1 || true
 du -sh "$OUT" | cat
 shasum -a 256 "$OUT/Contents/MacOS/$EXEC_NAME"

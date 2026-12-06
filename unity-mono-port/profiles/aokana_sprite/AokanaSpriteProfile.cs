@@ -1075,6 +1075,8 @@ public sealed class AokanaSpriteProfile : IUnityPortProfile
                 float vol = src.volume;
                 float pan = src.panStereo;
                 AudioClip oldClip = src.clip;
+                try
+                {
                 src.Stop();
                 src.clip = null;
 
@@ -1109,15 +1111,26 @@ public sealed class AokanaSpriteProfile : IUnityPortProfile
                     }
                     else
                     {
-                        MethodInfo mGetClip0 = st.GetMethod("GetAudioClip", kAll, null, Type.EmptyTypes, null);
-                        if (mGetClip0 != null)
+                        // For EXTRA1 with pos > 0, seek & mark ready BEFORE AudioClip.Create so FMOD pre-fills from pos (no rewind echo).
+                        if (pos > 0 && samples > 0 && channels > 0 && freq > 0)
                         {
-                            newClip = mGetClip0.Invoke(stream, null) as AudioClip;
-                            if (newClip != null && pos > 0)
+                            if (pPos != null && pPos.CanWrite) pPos.SetValue(stream, pos, null);
+                            if (fUnderPos != null) fUnderPos.SetValue(stream, pos);
+                            if (fCurSample != null && channels > 0) fCurSample.SetValue(stream, (long)pos * channels);
+                            if (fReady != null) fReady.SetValue(stream, true);
+                            var pcmCb = Delegate.CreateDelegate(typeof(AudioClip.PCMReaderCallback), stream, "Read", false, false)
+                                        as AudioClip.PCMReaderCallback;
+                            if (pcmCb != null)
                             {
-                                if (pPos != null && pPos.CanWrite) pPos.SetValue(stream, pos, null);
-                                if (fUnderPos != null) fUnderPos.SetValue(stream, pos);
-                                if (fCurSample != null && channels > 0) fCurSample.SetValue(stream, (long)pos * channels);
+                                newClip = AudioClip.Create(string.Empty, samples, channels, freq, true, pcmCb);
+                            }
+                        }
+                        if (newClip == null)
+                        {
+                            MethodInfo mGetClip0 = st.GetMethod("GetAudioClip", kAll, null, Type.EmptyTypes, null);
+                            if (mGetClip0 != null)
+                            {
+                                newClip = mGetClip0.Invoke(stream, null) as AudioClip;
                             }
                         }
                     }
@@ -1137,6 +1150,12 @@ public sealed class AokanaSpriteProfile : IUnityPortProfile
                 if (oldClip != null && oldClip != newClip) UnityEngine.Object.Destroy(oldClip);
                 activeChannelSnapshot.Add(ch);
                 recovered++;
+                }
+                catch
+                {
+                    if (src.clip == null && oldClip != null) src.clip = oldClip;
+                    throw;
+                }
             }
             catch (Exception e)
             {
