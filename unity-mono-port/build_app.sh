@@ -313,9 +313,14 @@ codesign --verify --deep --strict --verbose=2 "$APP"
 
 if [[ -e "$OUT" ]]; then
   mkdir -p "$HOME/.Trash"
-  TRASH_DST="$HOME/.Trash/${OUT:t:r}-$(date +%Y%m%d-%H%M%S).${OUT:e}"
+  TS="$(date +%Y%m%d-%H%M%S)"
+  TRASH_DST="$HOME/.Trash/${OUT:t:r}-${TS}.${OUT:e}.old"
+  while [[ -e "$TRASH_DST" ]]; do
+    TS="${TS}_1"
+    TRASH_DST="$HOME/.Trash/${OUT:t:r}-${TS}.${OUT:e}.old"
+  done
   mv "$OUT" "$TRASH_DST"
-  echo "[build_app] moved previous bundle to Trash: $TRASH_DST"
+  echo "[build_app] moved previous bundle to Trash (rename back to .app to roll back): $TRASH_DST"
 fi
 mv "$APP" "$OUT"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$OUT" >/dev/null 2>&1 || true

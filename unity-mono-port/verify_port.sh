@@ -58,12 +58,19 @@ if (( RUN_SMOKE == 1 )); then
     exit 1
   fi
   WORK_SMOKE="$(mktemp -d "${TMPDIR:-/tmp}/umac-smoke.XXXXXX")"
+  SMOKE_APP="$WORK_SMOKE/$APP_NAME.app"
+  SMOKE_BUNDLE_ID="${BUNDLE_ID}.smoke"
   DEF_BACKUP="$WORK_SMOKE/defaults_before.plist"
   HAD_DEFAULTS=0
   if defaults export "$BUNDLE_ID" "$DEF_BACKUP" >/dev/null 2>&1 && [[ -s "$DEF_BACKUP" ]]; then
     HAD_DEFAULTS=1
   fi
   cleanup_smoke() {
+    if [[ -d "$SMOKE_APP" ]]; then
+      /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+        -u "$SMOKE_APP" >/dev/null 2>&1 || true
+    fi
+    defaults delete "$SMOKE_BUNDLE_ID" >/dev/null 2>&1 || true
     if (( HAD_DEFAULTS == 1 )) && [[ -f "$DEF_BACKUP" ]]; then
       defaults import "$BUNDLE_ID" "$DEF_BACKUP" >/dev/null 2>&1 || true
     else
@@ -73,10 +80,10 @@ if (( RUN_SMOKE == 1 )); then
   }
   trap cleanup_smoke EXIT
 
-  SMOKE_APP="$WORK_SMOKE/$APP_NAME.app"
   cp -cR "$APP_BUNDLE" "$SMOKE_APP" 2>/dev/null || cp -pR "$APP_BUNDLE" "$SMOKE_APP"
   /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$SMOKE_APP/Contents/Info.plist" 2>/dev/null || \
     /usr/libexec/PlistBuddy -c "Set :LSUIElement true" "$SMOKE_APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $SMOKE_BUNDLE_ID" "$SMOKE_APP/Contents/Info.plist"
   codesign --force --deep --sign - "$SMOKE_APP" >/dev/null 2>&1
 
   ISO_HOME="$WORK_SMOKE/isolated_home"
